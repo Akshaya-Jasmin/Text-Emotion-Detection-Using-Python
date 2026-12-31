@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Text Emotion Detection</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f1f3f5;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 750px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px #ccc;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        textarea {
+            width: 95%;
+            height: 100px;
+            padding: 12px;
+            font-size: 16px;
+        }
+
+        button {
+            background: #dc4545;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            margin-top: 12px;
+            cursor: pointer;
+        }
+
+        .result {
+            background: #e5f7ed;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        #output {
+            display: none;
+        }
+
+        #chart {
+            max-height: 350px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Text Emotion Detection</h1>
+
+    <h3>Detect Emotions In Text</h3>
+
+    <form id="emotionForm">
+
+        <label>Type Here</label>
+
+        <textarea id="userText"
+            placeholder="Enter your sentence here..."
+            required></textarea>
+
+        <br>
+
+        <button type="submit" id="submitBtn">
+            Submit
+        </button>
+
+    </form>
+
+    <p id="message"></p>
+
+    <div id="output">
+
+        <div class="result">
+            <h3>Original Text</h3>
+            <p id="originalText"></p>
+        </div>
+
+        <div class="result">
+            <h3>Prediction</h3>
+            <h2 id="emotion"></h2>
+            <p id="confidence"></p>
+        </div>
+
+        <div class="result">
+            <h3>Prediction Probability</h3>
+            <canvas id="chart"></canvas>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+let myChart = null;
+
+document.getElementById("emotionForm")
+.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    let sentence = document.getElementById("userText").value.trim();
+
+    document.getElementById("message").innerText = "";
+    document.getElementById("output").style.display = "none";
+
+    if (!sentence) {
+        document.getElementById("message").innerText =
+            "Please enter a sentence.";
+        return;
+    }
+
+    const button = document.getElementById("submitBtn");
+    button.disabled = true;
+    button.innerText = "Analysing...";
+
+    try {
+
+        let response = await fetch("/predict", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                text: sentence
+            })
+
+        });
+
+        let data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error);
+        }
+
+        document.getElementById("originalText")
+        .innerText = data.original_text;
+
+        document.getElementById("emotion")
+        .innerText = data.emotion;
+
+        document.getElementById("confidence")
+        .innerText = "Confidence: " +
+        data.confidence.toFixed(2) + "%";
+
+        let labels = Object.keys(data.probabilities);
+
+        let values = Object.values(data.probabilities);
+
+        if (myChart) {
+            myChart.destroy();
+        }
+
+        myChart = new Chart(
+            document.getElementById("chart"),
+            {
+                type: "bar",
+
+                data: {
+                    labels: labels,
+
+                    datasets: [{
+                        label: "Probability (%)",
+                        data: values,
+                        backgroundColor: [
+                            "#6489bd",
+                            "#e6a15d",
+                            "#d97979",
+                            "#65b9aa",
+                            "#8bbd75",
+                            "#d7bd65",
+                            "#d985a2"
+                        ]
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            }
+        );
+
+        document.getElementById("output")
+        .style.display = "block";
+
+    } catch (error) {
+
+        document.getElementById("message")
+        .innerText = error.message;
+
+    } finally {
+
+        button.disabled = false;
+        button.innerText = "Submit";
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>
